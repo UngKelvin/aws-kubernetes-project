@@ -1,0 +1,94 @@
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+
+  required_version = ">= 1.5.0"
+}
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+variable "my_ip" {
+  description = "Your public IPv4 address"
+  type        = string
+}
+
+# Use the existing AWS default network
+data "aws_vpc" "default" {
+  default = true
+}
+
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
+  }
+}
+
+# Register our SSH public key with AWS
+resource "aws_key_pair" "k3s" {
+  key_name   = "aws-k3s-project-key"
+  public_key = file(pathexpand("~/.ssh/aws-k3s-key.pub"))
+}
+
+# Allow SSH from your own public IP only
+resource "aws_security_group" "k3s" {
+  name_prefix = "aws-k3s-project-"
+  description = "K3s project access"
+  vpc_id      = data.aws_vpc.default.id
+
+  ingress {
+    description = "SSH from my computer"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["${var.my_ip}/32"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+
+
+# Create the Linux server
+data "aws_ssm_parameter" "amazon_linux" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+}
+
+resource "aws_instance" "k3s_server" {
+  ami = data.aws_ssm_parameter.amazon_linux.value
+
+  instance_type               = "t3.small"
+  subnet_id                   = data.aws_subnets.default.ids[0]
+  associate_public_ip_address = true
+
+  key_name = aws_key_pair.k3s.key_name
+
+  vpc_security_group_ids = [
+    aws_security_group.k3s.id
+  ]
+
+  root_block_device {
+    volume_size = 20
+    volume_type = "gp3"
+  }
+
+  tags = {
+    Name = "aws-kubernetes-project"
+  }
+}
+
+output "server_public_ip" {
+  value = aws_instance.k3s_server.public_ip
+}
