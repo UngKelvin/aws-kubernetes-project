@@ -9,3 +9,4 @@
 .venv/
 automation/reports/
 __pycache__/
+terraform.tfvars

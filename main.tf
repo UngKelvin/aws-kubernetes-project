@@ -22,9 +22,14 @@ variable "my_ip" {
 
 
 # Register our SSH public key with AWS
+variable "ssh_public_key" {
+  description = "SSH public key used to access the EC2 instance"
+  type        = string
+}
+
 resource "aws_key_pair" "k3s" {
   key_name   = "aws-k3s-project-key"
-  public_key = file(pathexpand("~/.ssh/aws-k3s-key.pub"))
+  public_key = var.ssh_public_key
 }
 
 # Allow SSH from your own public IP only
