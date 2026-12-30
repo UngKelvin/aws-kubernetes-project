@@ -19,17 +19,7 @@ variable "my_ip" {
   type        = string
 }
 
-# Use the existing AWS default network
-data "aws_vpc" "default" {
-  default = true
-}
 
-data "aws_subnets" "default" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
-}
 
 # Register our SSH public key with AWS
 resource "aws_key_pair" "k3s" {
@@ -41,7 +31,7 @@ resource "aws_key_pair" "k3s" {
 resource "aws_security_group" "k3s" {
   name_prefix = "aws-k3s-project-"
   description = "K3s project access"
-  vpc_id      = data.aws_vpc.default.id
+  vpc_id      = aws_vpc.main.id
 
   ingress {
     description = "SSH from my computer"
@@ -69,8 +59,15 @@ data "aws_ssm_parameter" "amazon_linux" {
 resource "aws_instance" "k3s_server" {
   ami = data.aws_ssm_parameter.amazon_linux.value
 
+  user_data = templatefile("${path.module}/bootstrap.sh", {
+    deployment_b64 = base64encode(file("${path.module}/kubernetes/deployment.yaml"))
+    service_b64    = base64encode(file("${path.module}/kubernetes/service.yaml"))
+  })
+
+  user_data_replace_on_change = true
+
   instance_type               = "t3.small"
-  subnet_id                   = data.aws_subnets.default.ids[0]
+  subnet_id                   = aws_subnet.public.id
   associate_public_ip_address = true
 
   key_name = aws_key_pair.k3s.key_name
