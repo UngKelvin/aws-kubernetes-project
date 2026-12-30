@@ -1,0 +1,73 @@
+name: AWS Infrastructure CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Infrastructure
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize Terraform
+        run: terraform init -backend=false -input=false
+
+      - name: Validate Terraform
+        run: terraform validate
+
+      - name: Check bootstrap script
+        run: |
+          bash -n bootstrap.sh
+          test "$(head -n 1 bootstrap.sh)" = '#!/bin/bash'
+          if grep -q $'\r' bootstrap.sh; then
+            echo "Error: bootstrap.sh has Windows CRLF line endings"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install YAML parser
+        run: python -m pip install PyYAML==6.0.2
+
+      - name: Validate Kubernetes manifests
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          expected = {
+              "deployment.yaml": ("apps/v1", "Deployment"),
+              "service.yaml": ("v1", "Service"),
+          }
+
+          for filename, (api_version, kind) in expected.items():
+              path = Path("kubernetes") / filename
+              data = yaml.safe_load(path.read_text())
+
+              assert isinstance(data, dict), f"{filename} is empty"
+              assert data.get("apiVersion") == api_version, filename
+              assert data.get("kind") == kind, filename
+              assert data.get("metadata", {}).get("name") == "nginx-web", filename
+
+              print(f"{filename}: checks passed")
+          PY
