@@ -57,11 +57,16 @@ data "aws_ssm_parameter" "amazon_linux" {
 }
 
 resource "aws_instance" "k3s_server" {
-  ami = data.aws_ssm_parameter.amazon_linux.value
+  ami                  = data.aws_ssm_parameter.amazon_linux.value
+  iam_instance_profile = aws_iam_instance_profile.ec2_monitoring.name
+  depends_on = [
+    aws_iam_role_policy_attachment.cloudwatch
+  ]
 
   user_data = templatefile("${path.module}/bootstrap.sh", {
     deployment_b64 = base64encode(file("${path.module}/kubernetes/deployment.yaml"))
     service_b64    = base64encode(file("${path.module}/kubernetes/service.yaml"))
+    cloudwatch_b64 = base64encode(file("${path.module}/cloudwatch-agent.json"))
   })
 
   user_data_replace_on_change = true

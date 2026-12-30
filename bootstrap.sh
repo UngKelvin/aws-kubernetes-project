@@ -37,3 +37,20 @@ k3s kubectl rollout status deployment/nginx-web --timeout=300s
 # Show deployed resources
 k3s kubectl get pods
 k3s kubectl get services
+
+# Install CloudWatch Agent
+dnf install -y amazon-cloudwatch-agent
+
+# Create the agent configuration directory
+mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+
+# Restore the CloudWatch configuration
+echo '${cloudwatch_b64}' | base64 -d > \
+  /opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-agent.json
+
+# Start CloudWatch Agent
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-agent.json

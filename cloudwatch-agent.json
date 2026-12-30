@@ -1,0 +1,19 @@
+{
+  "agent": {
+    "region": "us-east-1"
+  },
+  "logs": {
+    "logs_collected": {
+      "journald": {
+        "collect_list": [
+          {
+            "log_group_name": "/aws/ec2/k3s-project/k3s",
+            "log_stream_name": "{instance_id}",
+            "units": ["k3s"],
+            "retention_in_days": 7
+          }
+        ]
+      }
+    }
+  }
+}
