@@ -6,3 +6,6 @@
 *.tfplan
 *.pem
 *.key
+.venv/
+automation/reports/
+__pycache__/
