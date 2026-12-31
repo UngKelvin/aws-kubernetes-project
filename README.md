@@ -6,16 +6,20 @@ A hands-on AWS infrastructure project built with Terraform, Kubernetes (K3s), Gi
 
 ## Proof it runs
 
-Nginx running on K3s
+**Nginx running on K3s**
+
 ![K3s pods and services](docs/screenshots/k3s-pods.png)
 
-K3s service logs in CloudWatch
+**K3s service logs in CloudWatch**
+
 ![CloudWatch logs](docs/screenshots/cloudwatch-logs.png)
 
-Versioning on the Terraform state bucket
+**Versioning on the Terraform state bucket**
+
 ![S3 versioning](docs/screenshots/s3-versioning.png)
 
-Passing CI run
+**Passing CI run**
+
 ![GitHub Actions](docs/screenshots/github-actions.png)
 
 ## Technology Stack
