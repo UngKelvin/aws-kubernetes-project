@@ -4,6 +4,20 @@ A hands-on AWS infrastructure project built with Terraform, Kubernetes (K3s), Gi
 
 **Focus:** Infrastructure as Code · Cloud Networking · Linux Automation · Kubernetes Operations · Observability
 
+## Proof it runs
+
+Nginx running on K3s
+![K3s pods and services](docs/screenshots/k3s-pods.png)
+
+K3s service logs in CloudWatch
+![CloudWatch logs](docs/screenshots/cloudwatch-logs.png)
+
+Versioning on the Terraform state bucket
+![S3 versioning](docs/screenshots/s3-versioning.png)
+
+Passing CI run
+![GitHub Actions](docs/screenshots/github-actions.png)
+
 ## Technology Stack
 
 | Area | Technologies |
@@ -72,43 +86,24 @@ The **public subnet** hosts the K3s EC2 instance and has a route to an Internet 
 
 ### GitHub Actions CI
 
-The [AWS Infrastructure CI](.github/workflows/terraform.yml) workflow runs on pushes and pull requests to `main` and checks:
-
-- `terraform fmt -check -recursive`
-- `terraform init -backend=false` and `terraform validate`
-- Bash syntax, shebang, and LF line endings for `bootstrap.sh`
-- Kubernetes manifest structure using Python and PyYAML
-
-**CI validation has passed successfully.** The workflow checks configuration; it **does not** deploy or modify AWS infrastructure.
+The [AWS Infrastructure CI](.github/workflows/terraform.yml) workflow checks Terraform formatting and validity, the bootstrap script, and the Kubernetes manifests on pushes and pull requests to `main`. It **does not** deploy or change AWS infrastructure.
 
 ### Python IAM Audit
 
 [`automation/iam_audit.py`](automation/iam_audit.py) uses Boto3 to list IAM users and access-key metadata, calculate key age, and export a CSV report identifying access keys older than 90 days for review. It is **read-only** and does not rotate or delete credentials.
 
-The live account query completed successfully with no IAM user access keys found. A sample-data test verified the age-threshold logic; this is not a full integration test with nonempty AWS results.
+The live account query completed successfully with no IAM user access keys found. A separate sample-data script illustrates the 90-day threshold; it does not test the audit script itself.
 
 ## Repository Structure
 
-```text
-.github/workflows/terraform.yml   # CI validation
-
-automation/
-  iam_audit.py                   # Read-only IAM access-key report
-  test_iam_audit.py              # Sample-data age-check test
-
-kubernetes/
-  deployment.yaml                # Nginx Deployment and readiness probe
-  service.yaml                   # Internal ClusterIP Service
-
-backend.tf                       # S3 backend configuration
-bootstrap.sh                     # K3s, app, and monitoring bootstrap
-cloudwatch-agent.json           # K3s journal collection
-
-iam.tf                          # EC2 monitoring IAM role/profile
-main.tf                         # Provider, variables, EC2, SSH access
-monitoring.tf                   # CloudWatch CPU alarm
-network.tf                      # VPC, subnets, routes, IGW
-```
+| Path | Contents |
+| --- | --- |
+| `*.tf` | AWS infrastructure and S3 backend |
+| `bootstrap.sh` | K3s, Nginx, and CloudWatch Agent setup |
+| `cloudwatch-agent.json` | K3s log collection |
+| `kubernetes/` | Nginx Deployment and Service |
+| `automation/` | IAM key audit and sample-data script |
+| `.github/workflows/` | CI validation |
 
 ## Deploying the Infrastructure
 
@@ -117,7 +112,7 @@ network.tf                      # VPC, subnets, routes, IGW
 ### Prerequisites
 
 - An AWS account with the required permissions and AWS CLI configured/authenticated
-- Terraform installed
+- Terraform 1.11 or newer
 - An SSH key pair on your local computer
 - An existing private S3 bucket for Terraform remote state with versioning and appropriate access permissions
 
@@ -195,7 +190,7 @@ The generated report is written to `automation/reports/iam_audit.csv` and exclud
 ## Operations and Cost Management
 
 - **Monitoring:** Review the `k3s-server-high-cpu` CloudWatch alarm and `/aws/ec2/k3s-project/k3s` log group in AWS.
-- **Pausing compute:** Stop the EC2 instance when it is not needed. Stopped EC2 instances do not accrue normal compute charges, but EBS storage, S3, and retained CloudWatch logs can still incur charges.
+- **Pausing compute:** Stop the EC2 instance when it is not needed. Stopped EC2 instances do not accrue normal compute charges, but EBS storage, S3, and retained CloudWatch logs can still incur charges. Start the instance before running `terraform apply`; applying while it's stopped can replace it.
 - **Resuming:** Start the EC2 instance and retrieve its *current* public IP using `aws ec2 describe-instances`. The instance's auto-assigned public IP may change after a stop/start.
 - **Cleanup:** `terraform destroy` removes Terraform-managed infrastructure after reviewing the destroy plan. The separately created S3 state bucket and any unmanaged CloudWatch log groups may remain and need separate review/cleanup.
 
